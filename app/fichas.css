@@ -1,0 +1,14 @@
+.ft{max-width:640px;margin:auto;min-height:100dvh;padding:24px 16px calc(100px + env(safe-area-inset-bottom));background:#111214;color:#f7f8fa;color-scheme:dark;font:16px/1.5 system-ui,sans-serif}
+.ft header{font-weight:750;font-size:1.5rem;margin-bottom:24px}
+.ft h1{font-size:1.8rem;margin:12px 0}.ft h2{font-size:1.4rem;margin:6px 0}
+.ft button,.ft a{min-height:44px;font:inherit}.ft button{cursor:pointer;background:#282b30;color:inherit;border:1px solid #41454e;border-radius:10px;padding:8px 12px}.ft button:disabled{opacity:.5;cursor:default}
+.ft button:focus-visible,.ft a:focus-visible,.ft summary:focus-visible{outline:2px solid #8dbaff;outline-offset:3px}
+.ft a{color:#9fc5ff}.ft small{display:block;color:#b3b7c0}.ft .ft-card{display:block;width:100%;text-align:left;border-radius:16px;margin:12px 0;padding:16px;background:#1d1f23;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.ft-card strong{display:block;font-size:1.1rem}.ft-card span{float:right}.ft .ft-open{width:100%;background:transparent;padding:0;border:0;text-align:left}.ft details summary{cursor:pointer;min-height:36px;padding-top:8px}
+.ft .ft-primary{background:#345edb;border-color:#345edb;color:white}.ft .ft-new{width:100%;background:transparent;border-style:dashed;color:#9fc5ff;margin-top:12px}
+.ft nav{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,640px);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#111214;border-top:1px solid #41454e;padding:8px 6px calc(8px + env(safe-area-inset-bottom));z-index:10}
+.ft nav button{border:0;background:transparent;padding:4px;font-size:.85rem}.ft nav [aria-current],.ft [aria-pressed=true]{color:#a6cbff;background:#233145}
+.ft .ft-actions,.ft .ft-inputs{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}.ft .ft-inputs>*{flex:1 1 120px;min-width:0}
+.ft label{display:block;margin:8px 0}.ft input:not([type=checkbox]),.ft select{display:block;width:100%;box-sizing:border-box;background:#151619;border:1px solid #4f545f;border-radius:8px;color:inherit;padding:8px;min-height:44px;font:inherit}
+.ft fieldset{min-width:0;padding:10px;border:1px solid #41454e;border-radius:12px;margin:12px 0}.ft .ft-list{padding-left:24px}.ft .ft-list li{padding:10px 0;border-bottom:1px solid #30333b}
+.ft .ft-error{background:#58282f;padding:12px;border-radius:8px}.ft .ft-clock{font-variant-numeric:tabular-nums;font-size:1.5rem;font-weight:700}

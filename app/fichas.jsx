@@ -1,0 +1,190 @@
+'use client';
+import {useEffect,useState,useRef} from 'react';
+import {clock,complete,fieldsFor,metrics} from '../lib/execucao.mjs';
+import './fichas.css';
+
+const days=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
+const kinds={strength:'Musculação',functional:'Funcional',run:'Corrida',cardio:'Cardio',warmup:'Aquecimento',rest:'Descanso'};
+const labels={reps:'Repetições',kg:'Carga (kg)',meters:'Distância (m)',seconds:'Tempo (s)'};
+const api='/api/fichas';
+const localDate=value=>new Date(value).toLocaleDateString('sv-SE');
+const title=e=>[e.strengthSets?e.strengthSets+' séries':null,e.target,e.repetitions?e.repetitions+' reps':null,e.distanceMeters?e.distanceMeters.toLocaleString('pt-BR')+' m':null,e.durationSeconds?clock(e.durationSeconds):null,e.perSide&&!e.target?.includes('/lado')?'por lado':null,e.optional?'opcional':null].filter(Boolean).join(' · ');
+
+async function request(body) {
+  const response=await fetch(api,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
+  const result=await response.json();
+  if(!response.ok) throw Error(result.error||'Tente novamente.');
+  return result;
+}
+
+export default function Fichas({userId}) {
+  const [data,setData]=useState(null),[screen,go]=useState('Início'),[selected,select]=useState(null),[index,pick]=useState(null);
+  const [editor,edit]=useState(null),[error,fail]=useState(''),[busy,working]=useState(false),[summary,summarize]=useState(null);
+  const [draft,setDraft]=useState(null);
+  const pending=useRef(null), saving=useRef(null);
+  const plan=data?.plans.find(p=>p.id===selected), template=plan?.templates[index];
+  const active=data?.sessions.find(s=>!s.finished_at);
+  const storage='nosso-treino:fichas:'+userId;
+  const today=new Date().getDay()||7;
+
+  async function load() {
+    const state=await request();
+    const session=state.sessions.find(s=>!s.finished_at);
+    let cached=null;
+    try {cached=JSON.parse(localStorage.getItem(storage));} catch {}
+    pending.current=cached?.id===session?.id && cached?.revision===session?.revision ? cached : null;
+    setDraft(pending.current?.results ?? session?.results ?? null);
+    setData(state);
+  }
+  useEffect(()=>{load().catch(e=>fail(e.message));},[userId]);
+
+  async function action(fn) {
+    working(true);fail('');
+    try {await fn();} catch(e) {fail(e.message);} finally {working(false);}
+  }
+  function record(results) {
+    setDraft(results);
+    pending.current={id:active.id,revision:active.revision,results};
+    localStorage.setItem(storage,JSON.stringify(pending.current));
+  }
+  useEffect(()=>{
+    if(!active || !draft || !pending.current || busy) return;
+    const entry=pending.current;
+    const timer=setTimeout(()=>{
+      if(saving.current) return;
+      saving.current=request({action:'save',...entry}).then(saved=>{
+        const current=pending.current;
+        if(current===entry) {pending.current=null;localStorage.removeItem(storage);}
+        else if(current?.id===entry.id) {
+          pending.current={...current,revision:saved.revision};
+          localStorage.setItem(storage,JSON.stringify(pending.current));
+        }
+        setData(d=>({...d,sessions:d.sessions.map(s=>s.id===entry.id?{...s,revision:saved.revision,results:entry.results}:s)}));
+        return saved;
+      }).catch(e=>{fail(e.message);return null;}).finally(()=>{saving.current=null;});
+    },900);
+    return ()=>clearTimeout(timer);
+  },[active?.revision,draft,busy]);
+
+  function home() {select(null);pick(null);edit(null);summarize(null);go('Início');}
+  function open(p) {select(p.id);pick(p.templates.length===1?0:null);go('Ficha');}
+  function finish() {
+    action(async()=>{
+      const result=draft;
+      const saved=await saving.current;
+      await request({action:'finish',id:active.id,revision:saved?.revision??pending.current?.revision??active.revision,results:result});
+      localStorage.removeItem(storage);pending.current=null;
+      summarize({...active,results:result,finished_at:new Date().toISOString()});
+      go('Resumo');await load();
+    });
+  }
+  function savePlan(e) {
+    e.preventDefault();
+    action(async()=>{
+      await request({...editor,action:editor.id?'edit':'create'});
+      await load();edit(null);home();
+    });
+  }
+  let content;
+  if(editor) content=<Editor value={editor} change={edit} save={savePlan} cancel={()=>edit(null)} busy={busy}/>;
+  else if(screen==='Execução'&&active&&draft) content=<Execution key={active.id} session={active} results={draft} update={record} finish={finish} busy={busy}/>;
+  else if(screen==='Resumo'&&summary) content=<><h1>Treino concluído</h1><Result session={summary}/><button onClick={()=>go('Histórico')}>Ver histórico</button></>;
+  else if(screen==='Ficha'&&plan) content=<><button onClick={()=>index!==null&&plan.templates.length>1?pick(null):home()}>← Voltar</button><h1>{template?.name||plan.name}</h1>
+    {template?<><p>{template.weekdays.map(d=>days[d-1]).join(' · ')} {template.timeOfDay==='morning'?'· Manhã':''}</p><ol className="ft-list">{template.exercises.map((e,i)=><li key={i}><strong>{e.name}</strong><small>{title(e)}</small>{e.instruction&&<small>{e.instruction}</small>}</li>)}</ol><button className="ft-primary" disabled={busy||!template.exercises.length||!!active} onClick={()=>action(async()=>{await request({action:'start',id:plan.id,index,sessionId:crypto.randomUUID()});await load();go('Execução');})}>Iniciar treino</button>{active&&<button onClick={()=>go('Execução')}>Continuar sessão em andamento</button>}</>:plan.templates.map((t,i)=><button className="ft-card" key={i} onClick={()=>pick(i)}><strong>{t.name}</strong><small>{t.weekdays.includes(today)?'Hoje · ':''}{t.exercises.length} exercícios</small></button>)}
+    {!plan.templates.length&&<button onClick={()=>edit(plan)}>Adicionar treino</button>}</>;
+  else if(['Histórico','Evolução'].includes(screen)&&data) content=<History data={data} evolution={screen==='Evolução'}/>;
+  else if(screen==='Perfil') content=<><h1>Perfil</h1><a href="/original">Abrir perfil e preferências do treino original</a></>;
+  else content=<><h1>Minhas fichas</h1>{active&&<button className="ft-primary" onClick={()=>go('Execução')}>Continuar {active.snapshot.name}</button>}
+    <a className="ft-card" href="/original"><strong>▣ Treino atual <span>›</span></strong><small>Musculação · Ficha original</small></a>
+    {data?.plans.filter(p=>!p.archived).map(p=>{
+      const w=[...new Set(p.templates.flatMap(t=>t.weekdays))].sort();
+      const es=p.templates.flatMap(t=>t.exercises), strength=es.reduce((n,e)=>n+(e.strengthSets||0),0);
+      return <article className="ft-card" key={p.id}><button className="ft-open" onClick={()=>open(p)}><strong>{p.seed_key==='hyrox'?'◷':'▣'} {p.name} <span>›</span></strong><small>{p.seed_key==='hyrox'?'Híbrido':'Ficha de treino'} · {p.templates.length} treino(s){w.includes(today)?' · Hoje':''}</small></button>
+        <small>{w.map(n=>days[n-1]).join(' · ')} {strength?' · '+strength+' séries de força':p.seed_key==='hyrox'?' · '+es.length+' etapas':''}</small>
+        <details><summary>Gerenciar</summary><div className="ft-actions"><button onClick={()=>edit(p)}>Editar</button><button disabled={busy} onClick={()=>action(async()=>{await request({action:'create',name:p.name+' (cópia)',templates:p.templates});await load();})}>Duplicar</button><button disabled={busy} onClick={()=>action(async()=>{await request({...p,action:'edit',archived:true});await load();})}>Arquivar</button></div></details></article>;
+    })}
+    {!data&&!error&&<p role="status">Carregando fichas…</p>}
+    {!data&&error&&<button onClick={()=>action(load)}>Tentar novamente</button>}
+    <button className="ft-new" onClick={()=>edit({name:'',templates:[],archived:false})} disabled={!data}>＋ Nova ficha de treino</button>
+    {data?.plans.some(p=>p.archived)&&<details><summary>Fichas arquivadas</summary>{data.plans.filter(p=>p.archived).map(p=><div className="ft-actions" key={p.id}><span>{p.name}</span><button disabled={busy} onClick={()=>action(async()=>{await request({...p,action:'edit',archived:false});await load();})}>Restaurar</button></div>)}</details>}</>;
+  return <main className="ft"><header>Nosso Treino</header>{error&&<p role="alert" className="ft-error">{error}</p>}{content}
+    <nav aria-label="Navegação">{['Início','Histórico','Evolução','Perfil'].map(s=><button key={s} aria-current={screen===s?'page':undefined} onClick={()=>{home();go(s);}}>{s}</button>)}</nav>
+  </main>;
+}
+
+function Editor({value,change,save,cancel,busy}) {
+  const setTemplates=templates=>change({...value,templates});
+  const setTemplate=(i,t)=>setTemplates(value.templates.map((v,j)=>i===j?t:v));
+  return <form onSubmit={save}><h1>{value.id?'Editar ficha':'Nova ficha de treino'}</h1><label>Nome da ficha<input required maxLength={160} value={value.name} onChange={e=>change({...value,name:e.target.value})}/></label>
+    {value.templates.map((t,i)=>{
+      const exercises=xs=>setTemplate(i,{...t,exercises:xs.map((ex,j)=>({...ex,order:j+1}))});
+      return <fieldset key={i}><legend>Treino {i+1}</legend>
+        <label>Nome do treino<input required value={t.name} onChange={e=>setTemplate(i,{...t,name:e.target.value})}/></label>
+        <div className="ft-actions">{days.map((day,d)=><button type="button" aria-pressed={t.weekdays.includes(d+1)} key={day} onClick={()=>setTemplate(i,{...t,weekdays:t.weekdays.includes(d+1)?t.weekdays.filter(n=>n!==d+1):[...t.weekdays,d+1]})}>{day}</button>)}</div>
+        {t.exercises.map((e,j)=>{
+          const update=patch=>exercises(t.exercises.map((v,k)=>k===j?{...v,...patch}:v));
+          const move=direction=>{const list=[...t.exercises];[list[j],list[j+direction]]=[list[j+direction],list[j]];exercises(list);};
+          return <fieldset key={j}><legend>Exercício {j+1}</legend>
+            <label>Nome<input required value={e.name} onChange={event=>update({name:event.target.value})}/></label>
+            <label>Modalidade<select value={e.kind} onChange={event=>update({kind:event.target.value,strengthSets:event.target.value==='strength'?Math.max(1,e.strengthSets||1):0})}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+            {e.kind==='strength'&&<><label>Séries<input type="number" min="1" max="50" value={e.strengthSets} onChange={event=>update({strengthSets:+event.target.value})}/></label><label><input type="checkbox" checked={!!e.perSide} onChange={event=>update({perSide:event.target.checked})}/> Repetições por lado</label></>}
+            <label>Meta<input value={e.target||''} onChange={event=>update({target:event.target.value})}/></label>
+            {Object.entries({distanceMeters:'Distância (m)',durationSeconds:'Duração (s)',repetitions:'Repetições',restSeconds:'Intervalo (s)'}).filter(([k])=>({strength:['restSeconds'],run:['distanceMeters'],warmup:['distanceMeters','durationSeconds'],cardio:['distanceMeters','durationSeconds'],functional:['repetitions'],rest:['durationSeconds']}[e.kind].includes(k))).map(([k,label])=><label key={k}>{label}<input type="number" min="0" value={e[k]??''} onChange={event=>update({[k]:event.target.value===''?null:+event.target.value})}/></label>)}
+            <label><input type="checkbox" checked={!!e.optional} onChange={event=>update({optional:event.target.checked})}/> Opcional</label>
+            <div className="ft-actions"><button type="button" disabled={!j} onClick={()=>move(-1)}>Subir</button><button type="button" disabled={j===t.exercises.length-1} onClick={()=>move(1)}>Descer</button><button type="button" onClick={()=>exercises(t.exercises.filter((_,k)=>k!==j))}>Remover</button></div>
+          </fieldset>;
+        })}
+        <button type="button" onClick={()=>exercises([...t.exercises,{name:'',kind:'strength',strengthSets:1}])}>Adicionar exercício</button>
+        <button type="button" onClick={()=>setTemplates(value.templates.filter((_,j)=>j!==i))}>Remover treino</button>
+      </fieldset>;
+    })}
+    <div className="ft-actions"><button type="button" onClick={()=>setTemplates([...value.templates,{name:'',weekdays:[],exercises:[]}])}>Adicionar treino</button><button type="button" onClick={cancel}>Cancelar</button><button className="ft-primary" disabled={busy}>Salvar ficha</button></div>
+  </form>;
+}
+
+function Execution({session,results,update,finish,busy}) {
+  const [now,time]=useState(Date.now),[edited,choose]=useState(null);
+  useEffect(()=>{const t=setInterval(()=>time(Date.now()),500);return ()=>clearInterval(t);},[]);
+  const xs=session.snapshot.exercises;
+  const next=xs.findIndex((e,i)=>!complete(e,results[i]));
+  const i=edited??next,e=xs[i],log=results[i]||{};
+  const save=patch=>update({...results,[i]:{...log,...patch}});
+  const input=(k,value,change)=><label key={k}>{labels[k]}{k==='reps'&&e.perSide?' por lado':''}<input type="number" min="0" step={k==='kg'?'0.1':'1'} inputMode={k==='kg'?'decimal':'numeric'} value={value??''} onChange={event=>change(event.target.value)}/></label>;
+  const done=()=>{save({done:true,skipped:false});choose(null);};
+  const rest=log.restUntil?Math.max(0,Math.ceil((log.restUntil-now)/1000)):null;
+  return <><h1>{session.snapshot.name}</h1><p className="ft-clock">{clock((now-Date.parse(session.started_at))/1000)}</p>
+    {e&&<section className="ft-card"><small>Etapa {i+1} de {xs.length}</small><h2>{e.name}</h2><p>{title(e)}</p>{e.instruction&&<small>{e.instruction}</small>}
+      {e.kind==='strength'?Array.from({length:e.strengthSets},(_,j)=><fieldset key={j}><legend>Série {j+1}</legend><div className="ft-inputs">{fieldsFor(e).map(k=>input(k,log.sets?.[j]?.[k],v=>save({sets:{...log.sets,[j]:{...log.sets?.[j],[k]:v}}})))}</div>
+        {e.restSeconds>0&&<button onClick={()=>save({restUntil:Date.now()+e.restSeconds*1000})}>Descanso · {e.restSeconds} s</button>}</fieldset>)
+        :<div className="ft-inputs">{fieldsFor(e).map(k=>input(k,log[k],v=>save({[k]:v})))}</div>}
+      {e.kind==='rest'&&<button onClick={()=>save({restUntil:Date.now()+(e.durationSeconds||0)*1000})}>Iniciar pausa · {e.durationSeconds||0} s</button>}
+      {rest!==null&&<p className="ft-clock">{clock(rest)}</p>}
+      {log.meters>0&&log.seconds>0&&<p>{clock(log.seconds*1000/log.meters).slice(3)} min/km</p>}
+      <div className="ft-actions"><button className="ft-primary" disabled={!complete(e,{...log,done:true,skipped:false})} onClick={done}>Concluir etapa</button>
+        {e.kind==='rest'&&log.restUntil&&rest===0&&<button onClick={()=>{save({seconds:e.durationSeconds,done:true});choose(null);}}>Registrar pausa concluída</button>}
+        {e.optional&&<button onClick={()=>{save({skipped:true});choose(null);}}>Pular etapa</button>}</div>
+    </section>}
+    <ol className="ft-list">{xs.map((ex,j)=><li key={j}>{complete(ex,results[j])?<button onClick={()=>choose(j)}>{ex.name} · {results[j].skipped?'Pulada':'Concluída'} · Corrigir</button>:<>{ex.name}<small>{title(ex)}</small></>}</li>)}</ol>
+    {next===-1&&edited===null&&<button className="ft-primary" disabled={busy} onClick={finish}>Finalizar treino</button>}
+  </>;
+}
+function Result({session}) {
+  const m=metrics(session);
+  return <details className="ft-card"><summary>{session.snapshot.name} · {new Date(session.started_at).toLocaleDateString('pt-BR')}</summary>
+    <small>{session.snapshot.planName} · {clock((Date.parse(session.finished_at)-Date.parse(session.started_at))/1000)}</small>
+    {m.meters>0&&<p>{(m.meters/1000).toLocaleString('pt-BR')} km · {m.pace?clock(m.pace).slice(3)+' min/km':''}</p>}{m.reps>0&&<p>{m.reps} repetições funcionais</p>}{m.volume>0&&<p>{m.volume.toLocaleString('pt-BR')} kg de volume</p>}
+    <ul>{session.snapshot.exercises.map((e,i)=>{const l=session.results[i]||{};return <li key={i}>{e.name} {l.skipped?'· Pulada':''}{l.seconds?' · '+clock(l.seconds):''}{l.reps?' · '+l.reps+' reps':''}{l.kg?' · '+l.kg+' kg':''}
+      {l.sets&&<small>{Object.values(l.sets).map(s=>s.reps+' reps'+(s.kg?' × '+s.kg+' kg':'')).join(' · ')}</small>}</li>;})}</ul>
+  </details>;
+}
+function History({data,evolution}) {
+  const [plan,setPlan]=useState(''),[exercise,setExercise]=useState(''),[from,setFrom]=useState(''),[until,setUntil]=useState('');
+  const all=data.sessions.filter(s=>s.finished_at);
+  const shown=all.filter(s=>(!plan||s.plan_id===plan)&&(!exercise||s.snapshot.exercises.some(e=>e.name===exercise))&&(!from||localDate(s.started_at)>=from)&&(!until||localDate(s.started_at)<=until));
+  return <><h1>{evolution?'Evolução':'Histórico'}</h1><div className="ft-inputs">
+    <label>Ficha<select value={plan} onChange={e=>setPlan(e.target.value)}><option value="">Todas as fichas</option>{data.plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+    <label>Exercício<select value={exercise} onChange={e=>setExercise(e.target.value)}><option value="">Todos</option>{[...new Set(all.flatMap(s=>s.snapshot.exercises.map(e=>e.name)))].sort().map(name=><option key={name}>{name}</option>)}</select></label>
+    <label>De<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Até<input type="date" value={until} onChange={e=>setUntil(e.target.value)}/></label>
+  </div><p>{shown.length} sessões concluídas</p>{shown.map(s=><Result key={s.id} session={s}/>)}
+  <a href="/original">{evolution?'Evolução':'Histórico'} do treino original</a></>;
+}
