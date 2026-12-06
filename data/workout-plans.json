@@ -1,0 +1,625 @@
+[
+  {
+    "key": "full-body-complementos",
+    "name": "Full Body + Complementos",
+    "templates": [
+      {
+        "name": "Full Body — Dia 1",
+        "weekdays": [
+          1
+        ],
+        "exercises": [
+          {
+            "order": 1,
+            "name": "Aquecimento",
+            "group": "Aquecimento",
+            "kind": "warmup",
+            "strengthSets": 0,
+            "target": "3–5 min",
+            "restSeconds": 0,
+            "optional": false,
+            "perSide": false,
+            "instruction": "1 bloco, não conta como série de musculação"
+          },
+          {
+            "order": 2,
+            "name": "Abdominal crunch na máquina",
+            "group": "Core",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 3,
+            "name": "Supino reto com halteres",
+            "group": "Peito",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 4,
+            "name": "Crucifixo na máquina",
+            "group": "Peito",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 5,
+            "name": "Puxada frontal aberta",
+            "group": "Costas",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 6,
+            "name": "Elevação lateral no cross",
+            "group": "Ombros — lateral",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 7,
+            "name": "Agachamento na polia",
+            "group": "Quadríceps",
+            "kind": "strength",
+            "strengthSets": 4,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 8,
+            "name": "Rosca alternada inclinada no banco",
+            "group": "Bíceps / braquial",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": true,
+            "instruction": "Repetições por lado; considerar o tempo dos dois lados."
+          },
+          {
+            "order": 9,
+            "name": "Tríceps testa com halter",
+            "group": "Tríceps",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 10,
+            "name": "Cardio (esteira, bike ou elíptico)",
+            "group": "Cardio",
+            "kind": "cardio",
+            "strengthSets": 0,
+            "target": "15 min",
+            "restSeconds": 0,
+            "optional": true,
+            "perSide": false,
+            "instruction": "Previsto na imagem; opcional se não couber nos 75 min."
+          }
+        ]
+      },
+      {
+        "name": "Complementos A",
+        "weekdays": [
+          2
+        ],
+        "exercises": [
+          {
+            "order": 1,
+            "name": "Crucifixo inverso na máquina",
+            "group": "Ombros — posterior",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada. Musculação em outro horário do HYROX."
+          },
+          {
+            "order": 2,
+            "name": "Extensão de punho",
+            "group": "Antebraços",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "12–20",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada. Musculação em outro horário do HYROX."
+          },
+          {
+            "order": 3,
+            "name": "Panturrilha em pé na máquina",
+            "group": "Panturrilhas",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "10–15",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada. Musculação em outro horário do HYROX."
+          }
+        ]
+      },
+      {
+        "name": "Full Body — Dia 2",
+        "weekdays": [
+          3
+        ],
+        "exercises": [
+          {
+            "order": 1,
+            "name": "Aquecimento",
+            "group": "Aquecimento",
+            "kind": "warmup",
+            "strengthSets": 0,
+            "target": "3–5 min",
+            "restSeconds": 0,
+            "optional": false,
+            "perSide": false,
+            "instruction": "1 bloco, não conta como série de musculação"
+          },
+          {
+            "order": 2,
+            "name": "Abdominal infra perna dobrada",
+            "group": "Core",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 3,
+            "name": "Supino inclinado com halteres",
+            "group": "Peito",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 4,
+            "name": "Remada baixa com triângulo",
+            "group": "Costas",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 5,
+            "name": "Desenvolvimento com halter",
+            "group": "Ombros — anterior",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 6,
+            "name": "Levantamento terra no smith",
+            "group": "Cadeia posterior",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 7,
+            "name": "Rosca martelo com halter",
+            "group": "Bíceps / braquial",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 8,
+            "name": "Tríceps barra reta na polia",
+            "group": "Tríceps",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 9,
+            "name": "Cardio (esteira, bike ou elíptico)",
+            "group": "Cardio",
+            "kind": "cardio",
+            "strengthSets": 0,
+            "target": "15 min",
+            "restSeconds": 0,
+            "optional": true,
+            "perSide": false,
+            "instruction": "Previsto na imagem; opcional se não couber nos 75 min."
+          }
+        ]
+      },
+      {
+        "name": "Complementos B",
+        "weekdays": [
+          4
+        ],
+        "exercises": [
+          {
+            "order": 1,
+            "name": "Elevação lateral na máquina",
+            "group": "Ombros — lateral",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada. Musculação em outro horário do HYROX."
+          },
+          {
+            "order": 2,
+            "name": "Flexão de punho",
+            "group": "Antebraços",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "12–20",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada. Musculação em outro horário do HYROX."
+          },
+          {
+            "order": 3,
+            "name": "Pallof press na polia",
+            "group": "Core",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "10–12/lado",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": true,
+            "instruction": "RIR 2–3; intensidade controlada. Musculação em outro horário do HYROX. Ambos os lados."
+          }
+        ]
+      },
+      {
+        "name": "Full Body — Dia 3",
+        "weekdays": [
+          5
+        ],
+        "exercises": [
+          {
+            "order": 1,
+            "name": "Aquecimento",
+            "group": "Aquecimento",
+            "kind": "warmup",
+            "strengthSets": 0,
+            "target": "3–5 min",
+            "restSeconds": 0,
+            "optional": false,
+            "perSide": false,
+            "instruction": "1 bloco, não conta como série de musculação"
+          },
+          {
+            "order": 2,
+            "name": "Abdominal remador",
+            "group": "Core",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 3,
+            "name": "Puxada aberta neutra",
+            "group": "Costas",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 4,
+            "name": "Crucifixo com halter",
+            "group": "Peito",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 5,
+            "name": "Puxada frontal fechada",
+            "group": "Costas",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 6,
+            "name": "Elevação lateral com halteres",
+            "group": "Ombros — lateral",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 7,
+            "name": "Agachamento unilateral com halter",
+            "group": "Quadríceps",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "10–12",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": true,
+            "instruction": "Repetições por lado; considerar o tempo dos dois lados."
+          },
+          {
+            "order": 8,
+            "name": "Rosca com halteres no banco",
+            "group": "Bíceps / braquial",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 9,
+            "name": "Tríceps testa com barra W",
+            "group": "Tríceps",
+            "kind": "strength",
+            "strengthSets": 3,
+            "target": "12–15",
+            "restSeconds": 50,
+            "optional": false,
+            "perSide": false,
+            "instruction": "Intervalo original: aumentar se necessário nos compostos."
+          },
+          {
+            "order": 10,
+            "name": "Cardio (esteira, bike ou elíptico)",
+            "group": "Cardio",
+            "kind": "cardio",
+            "strengthSets": 0,
+            "target": "15 min",
+            "restSeconds": 0,
+            "optional": true,
+            "perSide": false,
+            "instruction": "Previsto na imagem; opcional se não couber nos 75 min."
+          }
+        ]
+      },
+      {
+        "name": "Complementos C",
+        "weekdays": [
+          6
+        ],
+        "exercises": [
+          {
+            "order": 1,
+            "name": "Flexora sentada",
+            "group": "Cadeia posterior",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "10–15",
+            "restSeconds": 90,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada."
+          },
+          {
+            "order": 2,
+            "name": "Elevação pélvica na máquina",
+            "group": "Glúteos",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "8–12",
+            "restSeconds": 120,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada."
+          },
+          {
+            "order": 3,
+            "name": "Cadeira adutora",
+            "group": "Adutores",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "12–15",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada."
+          },
+          {
+            "order": 4,
+            "name": "Cadeira abdutora",
+            "group": "Abdutores",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "12–20",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada."
+          },
+          {
+            "order": 5,
+            "name": "Panturrilha sentada",
+            "group": "Panturrilhas",
+            "kind": "strength",
+            "strengthSets": 2,
+            "target": "12–20",
+            "restSeconds": 60,
+            "optional": false,
+            "perSide": false,
+            "instruction": "RIR 2–3; intensidade controlada."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "key": "hyrox",
+    "name": "HYROX",
+    "templates": [
+      {
+        "name": "HYROX",
+        "weekdays": [
+          2,
+          4
+        ],
+        "timeOfDay": "morning",
+        "scheduleMinutes": 40,
+        "exercises": [
+          {
+            "order": 1,
+            "kind": "warmup",
+            "name": "Corrida leve",
+            "distanceMeters": 1000,
+            "repetitions": null,
+            "durationSeconds": null,
+            "instruction": "1 km leve"
+          },
+          {
+            "order": 2,
+            "kind": "functional",
+            "name": "Burpee",
+            "distanceMeters": null,
+            "repetitions": 20,
+            "durationSeconds": null,
+            "instruction": "20 repetições"
+          },
+          {
+            "order": 3,
+            "kind": "functional",
+            "name": "Thruster",
+            "distanceMeters": null,
+            "repetitions": 20,
+            "durationSeconds": null,
+            "instruction": "20 repetições"
+          },
+          {
+            "order": 4,
+            "kind": "run",
+            "name": "Corrida",
+            "distanceMeters": 1200,
+            "repetitions": null,
+            "durationSeconds": null,
+            "instruction": "1.200 metros"
+          },
+          {
+            "order": 5,
+            "kind": "rest",
+            "name": "Descanso",
+            "distanceMeters": null,
+            "repetitions": null,
+            "durationSeconds": 90,
+            "instruction": "1 min 30 s"
+          },
+          {
+            "order": 6,
+            "kind": "functional",
+            "name": "Kettlebell swing",
+            "distanceMeters": null,
+            "repetitions": 20,
+            "durationSeconds": null,
+            "instruction": "20 repetições"
+          },
+          {
+            "order": 7,
+            "kind": "functional",
+            "name": "Abdominal remador",
+            "distanceMeters": null,
+            "repetitions": 20,
+            "durationSeconds": null,
+            "instruction": "20 repetições"
+          },
+          {
+            "order": 8,
+            "kind": "run",
+            "name": "Corrida",
+            "distanceMeters": 1200,
+            "repetitions": null,
+            "durationSeconds": null,
+            "instruction": "1.200 metros"
+          }
+        ]
+      }
+    ]
+  }
+]
