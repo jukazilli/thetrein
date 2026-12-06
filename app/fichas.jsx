@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useState,useRef} from 'react';
-import {clock,complete,fieldsFor,metrics} from '../lib/execucao.mjs';
+import {clock,complete,fieldsFor,metrics,exerciseKey} from '../lib/execucao.mjs';
 import './fichas.css';
 
 const days=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
@@ -94,7 +94,7 @@ export default function Fichas({userId}) {
     {!plan.templates.length&&<button onClick={()=>edit(plan)}>Adicionar treino</button>}</>;
   else if(['Histórico','Evolução'].includes(screen)&&data) content=<History data={data} evolution={screen==='Evolução'}/>;
   else if(screen==='Perfil') content=<><h1>Perfil</h1><a href="/original">Abrir perfil e preferências do treino original</a></>;
-  else content=<><h1>Minhas fichas</h1>{active&&<button className="ft-primary" onClick={()=>go('Execução')}>Continuar {active.snapshot.name}</button>}
+  else content=<><h1>Minhas fichas</h1>{data?.legacy.some(s=>!s.finished_at)&&<a className="ft-card" href="/original">Continuar treino original</a>}{active&&<button className="ft-primary" onClick={()=>go('Execução')}>Continuar {active.snapshot.name}</button>}
     <a className="ft-card" href="/original"><strong>▣ Treino atual <span>›</span></strong><small>Musculação · Ficha original</small></a>
     {data?.plans.filter(p=>!p.archived).map(p=>{
       const w=[...new Set(p.templates.flatMap(t=>t.weekdays))].sort();
@@ -179,12 +179,13 @@ function Result({session}) {
 }
 function History({data,evolution}) {
   const [plan,setPlan]=useState(''),[exercise,setExercise]=useState(''),[from,setFrom]=useState(''),[until,setUntil]=useState('');
-  const all=data.sessions.filter(s=>s.finished_at);
-  const shown=all.filter(s=>(!plan||s.plan_id===plan)&&(!exercise||s.snapshot.exercises.some(e=>e.name===exercise))&&(!from||localDate(s.started_at)>=from)&&(!until||localDate(s.started_at)<=until));
+  const all=[...data.sessions,...data.legacy].filter(s=>s.finished_at).sort((a,b)=>Date.parse(b.started_at)-Date.parse(a.started_at));
+  const exercises=new Map(all.flatMap(s=>s.snapshot.exercises.map(e=>[exerciseKey(e),e.name+' · '+kinds[e.kind]])));
+  const shown=all.filter(s=>(!plan||s.plan_id===plan)&&(!exercise||s.snapshot.exercises.some(e=>exerciseKey(e)===exercise))&&(!from||localDate(s.started_at)>=from)&&(!until||localDate(s.started_at)<=until));
   return <><h1>{evolution?'Evolução':'Histórico'}</h1><div className="ft-inputs">
-    <label>Ficha<select value={plan} onChange={e=>setPlan(e.target.value)}><option value="">Todas as fichas</option>{data.plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-    <label>Exercício<select value={exercise} onChange={e=>setExercise(e.target.value)}><option value="">Todos</option>{[...new Set(all.flatMap(s=>s.snapshot.exercises.map(e=>e.name)))].sort().map(name=><option key={name}>{name}</option>)}</select></label>
+    <label>Ficha<select value={plan} onChange={e=>setPlan(e.target.value)}><option value="">Todas as fichas</option><option value="original">Treino atual</option>{data.plans.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+    <label>Exercício<select value={exercise} onChange={e=>setExercise(e.target.value)}><option value="">Todos</option>{[...exercises].sort((a,b)=>a[1].localeCompare(b[1])).map(([id,name])=><option value={id} key={id}>{name}</option>)}</select></label>
     <label>De<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>Até<input type="date" value={until} onChange={e=>setUntil(e.target.value)}/></label>
-  </div><p>{shown.length} sessões concluídas</p>{shown.map(s=><Result key={s.id} session={s}/>)}
+  </div><p>{shown.length} sessões concluídas</p>{evolution&&exercise.startsWith("strength:")&&shown.length>0&&<p>Maior carga no período · {Math.max(0,...shown.flatMap(s=>s.snapshot.exercises.flatMap((e,i)=>exerciseKey(e)===exercise?Object.values(s.results[i]?.sets||{}).map(set=>Number(set.kg)||0):[])))} kg</p>}{shown.map(s=><Result key={s.id} session={s}/>)}
   <a href="/original">{evolution?'Evolução':'Histórico'} do treino original</a></>;
 }

@@ -1,7 +1,7 @@
 import {neon} from '@neondatabase/serverless';
 import {z} from 'zod';
 import {auth} from '../../../lib/auth';
-import {complete} from '../../../lib/execucao.mjs';
+import {complete,originalSession} from '../../../lib/execucao.mjs';
 
 export const dynamic='force-dynamic';
 const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -18,11 +18,14 @@ async function handle(req,write) {
     const {data}=await auth.getSession();
     if(!data?.user?.id) return json({error:'Entre na sua conta.'},401);
     const owner=data.user.id;
-    const sql=neon(process.env.FICHAS_DATABASE_URL || process.env.DATABASE_URL);
+    const databaseUrl=process.env.FICHAS_DATABASE_URL || (process.env.VERCEL_ENV!=='preview' && process.env.DATABASE_URL);
+    if(!databaseUrl) return json({error:'Banco das fichas indisponível.'},503);
+    const sql=neon(databaseUrl);
     if(!write) {
       await sql`INSERT INTO treino_fichas(owner_id,seed_key,name,templates) SELECT ${owner},key,prescription->>'name',prescription->'templates' FROM treino_catalogo ON CONFLICT(owner_id,seed_key) DO NOTHING`;
-      const [plans,sessions]=await Promise.all([sql`SELECT id,name,templates,archived,revision,seed_key FROM treino_fichas WHERE owner_id=${owner} ORDER BY seed_key ASC NULLS LAST,name`,sql`SELECT id,plan_id,snapshot,results,started_at,finished_at,revision FROM treino_execucoes WHERE owner_id=${owner} ORDER BY started_at DESC`]);
-      return json({plans,sessions});
+      const [plans,sessions,original]=await Promise.all([sql`SELECT id,name,templates,archived,revision,seed_key FROM treino_fichas WHERE owner_id=${owner} ORDER BY seed_key ASC NULLS LAST,name`,sql`SELECT id,plan_id,snapshot,results,started_at,finished_at,revision FROM treino_execucoes WHERE owner_id=${owner} ORDER BY started_at DESC`,sql`SELECT workout_date,day,payload FROM workout_sessions WHERE user_id=${owner} ORDER BY workout_date DESC,day`]);
+      const legacy=original.filter(row=>Array.isArray(row.payload?.plan)&&Array.isArray(row.payload?.sets)&&Number.isFinite(row.payload?.start)).map(originalSession);
+      return json({plans,sessions,legacy});
     }
     if(req.headers.get('origin') && new URL(req.headers.get('origin')).host!==new URL(req.url).host) return json({error:'Origem inválida'},403);
     const raw=await req.text();
