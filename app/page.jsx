@@ -1,0 +1,1 @@
+import {auth} from '../lib/auth';import Trainer from './trainer';export const dynamic='force-dynamic';export default async function Page(){const {data}=await auth.getSession();return <Trainer user={data?.user?{name:data.user.name,id:data.user.id}:null}/>}
