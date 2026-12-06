@@ -1,8 +1,9 @@
 'use client';
-import {useEffect,useState,useRef} from 'react';
-import {clock,complete,fieldsFor,metrics,exerciseKey} from '../lib/execucao.mjs';
+import {useEffect,useState,useRef,useMemo} from 'react';
+import {clock,complete,fieldsFor,metrics,exerciseKey,strengthHistoryKey,lastStrengthValues,strengthSeriesComplete} from '../lib/execucao.mjs';
 import './fichas.css';
 import Icon from './fichas-icons';
+import {SeriesGrid} from './fichas-series';
 
 const days=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 const kinds={strength:'Musculação',functional:'Funcional',run:'Corrida',cardio:'Cardio',warmup:'Aquecimento',rest:'Descanso'};
@@ -23,7 +24,8 @@ function CardTitle({icon,name,description}) {
   return <div className="ft-card-heading"><div className={'ft-icon ft-icon-'+icon}><Icon name={icon}/></div><div><strong>{name}</strong>{description&&<small>{description}</small>}</div><Icon name="next"/></div>;
 }
 const localDate=value=>new Date(value).toLocaleDateString('sv-SE');
-const title=e=>[e.strengthSets?e.strengthSets+' séries':null,e.target,e.repetitions?e.repetitions+' reps':null,e.distanceMeters?e.distanceMeters.toLocaleString('pt-BR')+' m':null,e.durationSeconds?clock(e.durationSeconds):null,e.perSide&&!e.target?.includes('/lado')?'por lado':null,e.optional?'opcional':null].filter(Boolean).join(' · ');
+const plannedSummary=e=>e.plannedSets?.map(set=>[set.kg!=null?set.kg+' kg':null,set.reps?set.reps+' reps':null].filter(Boolean).join(' × ')).filter(Boolean).join(' / ');
+const title=e=>[e.strengthSets?e.strengthSets+' séries':null,e.target||plannedSummary(e),e.repetitions?e.repetitions+' reps':null,e.distanceMeters?e.distanceMeters.toLocaleString('pt-BR')+' m':null,e.durationSeconds?clock(e.durationSeconds):null,e.perSide&&!e.target?.includes('/lado')?'por lado':null,e.optional?'opcional':null].filter(Boolean).join(' · ');
 
 async function request(body) {
   const response=await fetch(api,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
@@ -134,8 +136,8 @@ export default function Fichas({userId}) {
   const completed=summary?.id===sessionId?summary:data?.sessions.find(s=>s.id===sessionId&&s.finished_at);
   const internal=screen!=='Início'||!!editor;
   let content;
-  if(editor) content=<Editor value={editor} change={edit} save={savePlan} cancel={()=>edit(null)} busy={busy}/>;
-  else if(screen==='Execução'&&active&&draft) content=<Execution key={active.id} session={active} results={draft} update={record} finish={finish} busy={busy}/>;
+  if(editor) content=<Editor value={editor} change={edit} save={savePlan} cancel={()=>edit(null)} busy={busy} plans={data.plans}/>;
+  else if(screen==='Execução'&&active&&draft) content=<Execution key={active.id} session={active} results={draft} history={data} update={record} finish={finish} busy={busy}/>;
   else if(screen==='Resumo'&&completed) content=<><h1>Treino concluído</h1><Result session={completed}/><button onClick={()=>go('Histórico')}>Ver histórico</button></>;
   else if(screen==='Ficha'&&plan) content=<><h1>{template?.name||plan.name}</h1>
     {template?<><p>{template.weekdays.map(d=>days[d-1]).join(' · ')} {template.timeOfDay==='morning'?'· Manhã':''}</p><ol className="ft-list">{template.exercises.map((e,i)=><li key={i}><strong>{e.name}</strong><small>{title(e)}</small>{e.instruction&&<small>{e.instruction}</small>}</li>)}</ol><button className="ft-primary" disabled={busy||!template.exercises.length||!!active} onClick={()=>action(async()=>{await request({action:'start',id:plan.id,index,sessionId:crypto.randomUUID()});await load();go('Execução');})}>Iniciar treino</button>{active&&<button onClick={()=>go('Execução')}>Continuar sessão em andamento</button>}</>:plan.templates.map((t,i)=><button className="ft-card" key={i} onClick={()=>pick(i)}><CardTitle icon="weights" name={t.name} description={(t.weekdays.includes(today)?'Hoje · ':'')+t.exercises.length+' exercícios'}/></button>)}
@@ -163,60 +165,118 @@ export default function Fichas({userId}) {
   </main>;
 }
 
-function Editor({value,change,save,cancel,busy}) {
+function Editor({value,change,save,cancel,busy,plans}) {
+  const catalog=[...new Map(plans.flatMap(plan=>plan.templates.flatMap(template=>template.exercises.map(e=>[exerciseKey(e),e])))).values()].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'));
   const setTemplates=templates=>change({...value,templates});
   const setTemplate=(i,t)=>setTemplates(value.templates.map((v,j)=>i===j?t:v));
   return <form onSubmit={save}><h1>{value.id?'Editar ficha':'Nova ficha de treino'}</h1><label>Nome da ficha<input required maxLength={160} value={value.name} onChange={e=>change({...value,name:e.target.value})}/></label>
     {value.templates.map((t,i)=>{
       const exercises=xs=>setTemplate(i,{...t,exercises:xs.map((ex,j)=>({...ex,order:j+1}))});
-      return <fieldset key={i}><legend>Treino {i+1}</legend>
+      return <section className="ft-workout-form" key={i}><h2>{t.name||'Treino '+(i+1)}</h2>
         <label>Nome do treino<input required value={t.name} onChange={e=>setTemplate(i,{...t,name:e.target.value})}/></label>
-        <div className="ft-actions">{days.map((day,d)=><button type="button" aria-pressed={t.weekdays.includes(d+1)} key={day} onClick={()=>setTemplate(i,{...t,weekdays:t.weekdays.includes(d+1)?t.weekdays.filter(n=>n!==d+1):[...t.weekdays,d+1]})}>{day}</button>)}</div>
+        <details className="ft-manage"><summary>Agenda do treino</summary><div className="ft-actions">{days.map((day,d)=><button type="button" aria-pressed={t.weekdays.includes(d+1)} key={day} onClick={()=>setTemplate(i,{...t,weekdays:t.weekdays.includes(d+1)?t.weekdays.filter(n=>n!==d+1):[...t.weekdays,d+1]})}>{day}</button>)}</div></details>
         {t.exercises.map((e,j)=>{
           const update=patch=>exercises(t.exercises.map((v,k)=>k===j?{...v,...patch}:v));
           const move=direction=>{const list=[...t.exercises];[list[j],list[j+direction]]=[list[j+direction],list[j]];exercises(list);};
-          return <fieldset key={j}><legend>Exercício {j+1}</legend>
-            <label>Nome<input required value={e.name} onChange={event=>update({name:event.target.value})}/></label>
-            <label>Modalidade<select value={e.kind} onChange={event=>update({kind:event.target.value,strengthSets:event.target.value==='strength'?Math.max(1,e.strengthSets||1):0})}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
-            {e.kind==='strength'&&<><label>Séries<input type="number" min="1" max="50" value={e.strengthSets} onChange={event=>update({strengthSets:+event.target.value})}/></label><label><input type="checkbox" checked={!!e.perSide} onChange={event=>update({perSide:event.target.checked})}/> Repetições por lado</label></>}
-            <label>Meta<input value={e.target||''} onChange={event=>update({target:event.target.value})}/></label>
-            {Object.entries({distanceMeters:'Distância (m)',durationSeconds:'Duração (s)',repetitions:'Repetições',restSeconds:'Intervalo (s)'}).filter(([k])=>({strength:['restSeconds'],run:['distanceMeters'],warmup:['distanceMeters','durationSeconds'],cardio:['distanceMeters','durationSeconds'],functional:['repetitions'],rest:['durationSeconds']}[e.kind].includes(k))).map(([k,label])=><label key={k}>{label}<input type="number" min="0" value={e[k]??''} onChange={event=>update({[k]:event.target.value===''?null:+event.target.value})}/></label>)}
-            <label><input type="checkbox" checked={!!e.optional} onChange={event=>update({optional:event.target.checked})}/> Opcional</label>
-            <div className="ft-actions"><button type="button" disabled={!j} onClick={()=>move(-1)}>Subir</button><button type="button" disabled={j===t.exercises.length-1} onClick={()=>move(1)}>Descer</button><button type="button" onClick={()=>exercises(t.exercises.filter((_,k)=>k!==j))}>Remover</button></div>
-          </fieldset>;
+          return <section className="ft-program-exercise" key={j} aria-label={e.name||'Exercício '+(j+1)}>
+            <div className="ft-form-pair">
+              <label>Exercício<input required maxLength={160} value={e.name} onChange={event=>update({name:event.target.value})}/></label>
+              <label>Modalidade<select value={e.kind} onChange={event=>update({kind:event.target.value,strengthSets:event.target.value==='strength'?Math.max(1,e.strengthSets||1):0,plannedSets:undefined})}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
+            </div>
+            {e.kind==='strength'?<>
+              <div className="ft-form-pair">
+                <label>Descanso (s)<input type="number" min="0" value={e.restSeconds??''} onChange={event=>update({restSeconds:event.target.value===''?null:Number(event.target.value)})}/></label>
+                <label className="ft-inline"><input type="checkbox" checked={!!e.perSide} onChange={event=>update({perSide:event.target.checked})}/> Reps por lado</label>
+              </div>
+              <SeriesGrid exercise={e} onPlan={plannedSets=>update({plannedSets,strengthSets:plannedSets.length,target:undefined})}/>
+            </>:<>
+              <label>Meta<input value={e.target||''} onChange={event=>update({target:event.target.value})}/></label>
+              <div className="ft-form-pair">{Object.entries({distanceMeters:'Distância (m)',durationSeconds:'Duração (s)',repetitions:'Repetições'}).filter(([k])=>({run:['distanceMeters'],warmup:['distanceMeters','durationSeconds'],cardio:['distanceMeters','durationSeconds'],functional:['repetitions'],rest:['durationSeconds']}[e.kind]||[]).includes(k)).map(([k,label])=><label key={k}>{label}<input type="number" min="0" value={e[k]??''} onChange={event=>update({[k]:event.target.value===''?null:Number(event.target.value)})}/></label>)}</div>
+            </>}
+            <details className="ft-manage"><summary><Icon name="more"/> Opções do exercício</summary>
+              <label><input type="checkbox" checked={!!e.optional} onChange={event=>update({optional:event.target.checked})}/> Opcional</label>
+              <div className="ft-actions"><button type="button" disabled={!j} onClick={()=>move(-1)}>Subir</button><button type="button" disabled={j===t.exercises.length-1} onClick={()=>move(1)}>Descer</button><button type="button" onClick={()=>exercises(t.exercises.filter((_,k)=>k!==j))}>Remover</button></div>
+            </details>
+          </section>;
         })}
-        <button type="button" onClick={()=>exercises([...t.exercises,{name:'',kind:'strength',strengthSets:1}])}>Adicionar exercício</button>
+        <label>Adicionar exercício<select value="" onChange={event=>{
+          const key=event.target.value;
+          if(!key) return;
+          const exercise=key==='custom'?{name:'',kind:'strength',strengthSets:1}:catalog.find(e=>exerciseKey(e)===key);
+          exercises([...t.exercises,exercise]);
+        }}><option value="">Selecionar exercício</option><option value="custom">Criar exercício</option>{catalog.map(e=><option key={exerciseKey(e)} value={exerciseKey(e)}>{e.name} · {kinds[e.kind]}</option>)}</select></label>
         <button type="button" onClick={()=>setTemplates(value.templates.filter((_,j)=>j!==i))}>Remover treino</button>
-      </fieldset>;
+      </section>;
     })}
     <div className="ft-actions"><button type="button" onClick={()=>setTemplates([...value.templates,{name:'',weekdays:[],exercises:[]}])}>Adicionar treino</button><button type="button" onClick={cancel}>Cancelar</button><button className="ft-primary" disabled={busy}>Salvar ficha</button></div>
   </form>;
 }
 
-function Execution({session,results,update,finish,busy}) {
+function Execution({session,results,history,update,finish,busy}) {
   const [now,time]=useState(Date.now),[edited,choose]=useState(null);
-  useEffect(()=>{const t=setInterval(()=>time(Date.now()),500);return ()=>clearInterval(t);},[]);
-  const xs=session.snapshot.exercises;
-  const next=xs.findIndex((e,i)=>!complete(e,results[i]));
-  const i=edited??next,e=xs[i],log=results[i]||{};
-  const save=patch=>update({...results,[i]:{...log,...patch}});
-  const input=(k,value,change)=><label key={k}>{labels[k]}{k==='reps'&&e.perSide?' por lado':''}<input type="number" min="0" step={k==='kg'?'0.1':'1'} inputMode={k==='kg'?'decimal':'numeric'} value={value??''} onChange={event=>change(event.target.value)}/></label>;
-  const done=()=>{save({done:true,skipped:false});choose(null);};
-  const rest=log.restUntil?Math.max(0,Math.ceil((log.restUntil-now)/1000)):null;
-  return <><h1>{session.snapshot.name}</h1><p className="ft-clock">{clock((now-Date.parse(session.started_at))/1000)}</p>
-    {e&&<section className="ft-card"><small>Etapa {i+1} de {xs.length}</small><h2>{e.name}</h2><p>{title(e)}</p>{e.instruction&&<small>{e.instruction}</small>}
-      {e.kind==='strength'?Array.from({length:e.strengthSets},(_,j)=><fieldset key={j}><legend>Série {j+1}</legend><div className="ft-inputs">{fieldsFor(e).map(k=>input(k,log.sets?.[j]?.[k],v=>save({sets:{...log.sets,[j]:{...log.sets?.[j],[k]:v}}})))}</div>
-        {e.restSeconds>0&&<button onClick={()=>save({restUntil:Date.now()+e.restSeconds*1000})}>Descanso · {e.restSeconds} s</button>}</fieldset>)
-        :<div className="ft-inputs">{fieldsFor(e).map(k=>input(k,log[k],v=>save({[k]:v})))}</div>}
-      {e.kind==='rest'&&<button onClick={()=>save({restUntil:Date.now()+(e.durationSeconds||0)*1000})}>Iniciar pausa · {e.durationSeconds||0} s</button>}
-      {rest!==null&&<p className="ft-clock">{clock(rest)}</p>}
-      {log.meters>0&&log.seconds>0&&<p>{clock(log.seconds*1000/log.meters).slice(3)} min/km</p>}
-      <div className="ft-actions"><button className="ft-primary" disabled={!complete(e,{...log,done:true,skipped:false})} onClick={done}>Concluir etapa</button>
-        {e.kind==='rest'&&log.restUntil&&rest===0&&<button onClick={()=>{save({seconds:e.durationSeconds,done:true});choose(null);}}>Registrar pausa concluída</button>}
-        {e.optional&&<button onClick={()=>{save({skipped:true});choose(null);}}>Pular etapa</button>}</div>
-    </section>}
-    <ol className="ft-list">{xs.map((ex,j)=><li key={j}>{complete(ex,results[j])?<button onClick={()=>choose(j)}>{ex.name} · {results[j].skipped?'Pulada':'Concluída'} · Corrigir</button>:<>{ex.name}<small>{title(ex)}</small></>}</li>)}</ol>
-    {next===-1&&edited===null&&<button className="ft-primary" disabled={busy} onClick={finish}>Finalizar treino</button>}
+  useEffect(()=>{const timer=setInterval(()=>time(Date.now()),500);return ()=>clearInterval(timer);},[]);
+  const previous=useMemo(()=>lastStrengthValues([...history.sessions,...history.legacy]),[history.sessions,history.legacy]);
+  const exercises=session.snapshot.exercises;
+  const next=exercises.findIndex((e,i)=>!complete(e,results[i]));
+  const index=edited??next, current=exercises[index];
+  const finishReady=next===-1;
+  const save=(i,patch)=>update({...results,[i]:{...results[i],...patch}});
+  const restUntil=Math.max(0,...exercises.map((e,i)=>e.kind==='strength'?results[i]?.restUntil||0:0));
+  const strengthRest=Math.max(0,Math.ceil((restUntil-now)/1000));
+
+  function updateSet(i,row,patch) {
+    const exercise=exercises[i], log=results[i]||{};
+    const sets=Object.fromEntries(Object.entries(log.sets||{}).map(([key,set])=>[key,{...set,done:set.done??!!(log.done&&!log.skipped)}]));
+    const set={...sets[row],...patch};
+    if(patch.reps!==undefined && !(Number(set.reps)>0&&Number.isInteger(Number(set.reps)))) set.done=false;
+    sets[row]=set;
+    const nextLog={...log,sets,skipped:false,done:strengthSeriesComplete(exercise,{sets})};
+    const nextResults={...results,[i]:nextLog};
+    if(patch.done===true&&exercise.restSeconds>0) {
+      exercises.forEach((e,j)=>{
+        if(e.kind==='strength'&&j!==i&&nextResults[j]?.restUntil) nextResults[j]={...nextResults[j],restUntil:0};
+      });
+      nextLog.restUntil=Date.now()+exercise.restSeconds*1000;
+      time(Date.now());
+    }
+    if(nextLog.done&&edited===i) choose(null);
+    update(nextResults);
+  }
+
+  function block(e,i) {
+    const log=results[i]||{};
+    const rest=log.restUntil?Math.max(0,Math.ceil((log.restUntil-now)/1000)):null;
+    const finishStep=patch=>{save(i,patch);choose(null);};
+    return <section className="ft-log-exercise" key={i} aria-label={e.name}>
+      {i===index&&<small>Etapa {i+1} de {exercises.length}</small>}<h2>{e.name}</h2>
+      {title(e)&&<small>{title(e)}</small>}{e.instruction&&<small>{e.instruction}</small>}
+      {e.kind==='strength'?<>
+        {e.restSeconds>0&&<small>Descanso · {e.restSeconds} s</small>}
+        <SeriesGrid exercise={e} log={log} previous={previous.get(strengthHistoryKey(e))} onSet={(row,patch)=>updateSet(i,row,patch)} onToggle={(row,done)=>updateSet(i,row,{done})}/>
+      </>:<>
+        <div className="ft-form-pair">{fieldsFor(e).map(k=><label key={k}>{labels[k]}<input type="number" min="0" step={k==='kg'?'0.001':'1'} inputMode={k==='kg'?'decimal':'numeric'} value={log[k]??''} onChange={event=>save(i,{[k]:event.target.value})}/></label>)}</div>
+        {e.kind==='rest'&&<button onClick={()=>save(i,{restUntil:Date.now()+(e.durationSeconds||0)*1000})}>Iniciar pausa · {e.durationSeconds||0} s</button>}
+        {rest!==null&&<p className="ft-clock">{clock(rest)}</p>}
+        {log.meters>0&&log.seconds>0&&<p>{clock(log.seconds*1000/log.meters).slice(3)} min/km</p>}
+        <div className="ft-actions">
+          <button className="ft-primary" disabled={!complete(e,{...log,done:true,skipped:false})} onClick={()=>finishStep({done:true,skipped:false})}>Concluir etapa</button>
+          {e.kind==='rest'&&log.restUntil&&rest===0&&<button onClick={()=>finishStep({seconds:e.durationSeconds,done:true,skipped:false})}>Registrar pausa concluída</button>}
+        </div>
+      </>}
+      {e.optional&&<button onClick={()=>finishStep({skipped:true})}>Pular etapa</button>}
+    </section>;
+  }
+
+  const strengthWorkout=exercises.some(e=>e.kind==='strength')&&!exercises.some(e=>e.kind==='run'||e.kind==='functional');
+  return <>
+    <div className="ft-session-bar"><div><h1>{session.snapshot.name}</h1><time className="ft-clock">{clock((now-Date.parse(session.started_at))/1000)}</time></div><button className="ft-primary" disabled={busy||!finishReady} onClick={finish}>Finalizar</button></div>
+    {strengthRest>0&&<div className="ft-rest" role="timer"><Icon name="timer"/> Descanso <strong>{clock(strengthRest)}</strong></div>}
+    {strengthWorkout?exercises.map((e,i)=>e.kind==='strength'||i===index?block(e,i):<section className="ft-log-exercise" key={i}>
+      <h2>{e.name}</h2><small>{title(e)}</small><button onClick={()=>choose(i)}>{complete(e,results[i])?'Corrigir etapa':'Registrar etapa'}</button>
+    </section>):<>
+      {current&&block(current,index)}
+      <ol className="ft-list">{exercises.map((e,i)=><li key={i}>{complete(e,results[i])?<button onClick={()=>choose(i)}>{e.name} · {results[i].skipped?'Pulada':'Concluída'} · Corrigir</button>:<>{e.name}<small>{title(e)}</small></>}</li>)}</ol>
+    </>}
   </>;
 }
 function Result({session}) {
@@ -225,7 +285,7 @@ function Result({session}) {
     <small>{session.snapshot.planName} · {clock((Date.parse(session.finished_at)-Date.parse(session.started_at))/1000)}</small>
     {m.meters>0&&<p>{(m.meters/1000).toLocaleString('pt-BR')} km · {m.pace?clock(m.pace).slice(3)+' min/km':''}</p>}{m.reps>0&&<p>{m.reps} repetições funcionais</p>}{m.volume>0&&<p>{m.volume.toLocaleString('pt-BR')} kg de volume</p>}
     <ul>{session.snapshot.exercises.map((e,i)=>{const l=session.results[i]||{};return <li key={i}>{e.name} {l.skipped?'· Pulada':''}{l.seconds?' · '+clock(l.seconds):''}{l.reps?' · '+l.reps+' reps':''}{l.kg?' · '+l.kg+' kg':''}
-      {l.sets&&<small>{Object.values(l.sets).map(s=>s.reps+' reps'+(s.kg?' × '+s.kg+' kg':'')).join(' · ')}</small>}</li>;})}</ul>
+      {l.sets&&<small>{Object.values(l.sets).filter(s=>s.done!==false).map(s=>s.reps+' reps'+(s.kg?' × '+s.kg+' kg':'')).join(' · ')}</small>}</li>;})}</ul>
   </details>;
 }
 function History({data,evolution}) {

@@ -29,3 +29,25 @@
 .ft nav button svg{width:22px;height:22px}
 .ft-legacy-header{position:relative;z-index:11;max-width:640px;margin:auto;padding:env(safe-area-inset-top) 16px 0;background:#111214}
 .ft-legacy-header a{min-height:44px;color:#a6cbff;font:600 15px system-ui,sans-serif;text-decoration:none}
+.ft .ft-workout-form,.ft .ft-log-exercise{padding:14px 0;margin:12px 0;border-top:1px solid #373a41}
+.ft .ft-program-exercise{margin:14px 0;padding:12px;background:#1d1f23;border-radius:12px}
+.ft .ft-form-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ft .ft-inline{display:flex;align-items:center;gap:6px}
+.ft .ft-series{border-spacing:0 5px;table-layout:fixed;width:100%;margin:6px 0;text-align:center;font-size:.8rem}
+.ft .ft-series th,.ft .ft-series td{padding:2px 3px;vertical-align:middle}
+.ft .ft-series thead th{color:#c8cdd6;font-weight:600}
+.ft .ft-series th:first-child{width:39px}
+.ft .ft-series th:last-child{width:46px}
+.ft .ft-series-log th:nth-child(2){width:62px}
+.ft .ft-series input:not([type=checkbox]){padding:5px 2px;text-align:center;font-size:16px}
+.ft .ft-series-prev{color:#c0c6d1;line-height:1.2;font-variant-numeric:tabular-nums}
+.ft .ft-row-action{width:42px;min-height:44px;padding:0}
+.ft .ft-row-action[aria-pressed=true]{background:#18523f;color:#e2fff3;border-color:#367b65}
+.ft .ft-series-done td,.ft .ft-series-done tbody th{background:#173329}
+.ft .ft-add-series{width:100%}
+.ft .ft-session-bar,.ft .ft-rest{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.ft .ft-session-bar h1{font-size:1.4rem;margin:0}
+.ft .ft-session-bar time{font-size:1rem}
+.ft .ft-rest{position:sticky;top:env(safe-area-inset-top);z-index:8;background:#233145;padding:9px 12px;border-radius:10px;font-variant-numeric:tabular-nums}
+.ft .ft-rest strong{margin-left:auto}
+.ft .ft-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

@@ -8,11 +8,12 @@ const json=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control
 const name=z.string().trim().min(1).max(160);
 const uuid=z.string().uuid();
 const number=z.number().finite().min(0).max(1000000);
-const exercise=z.object({name,kind:z.enum(['strength','run','warmup','cardio','functional','rest']),strengthSets:z.number().int().min(0).max(50).optional(),target:z.string().max(120).optional(),distanceMeters:number.nullish(),durationSeconds:number.nullish(),repetitions:number.nullish(),restSeconds:number.nullish(),perSide:z.boolean().optional(),optional:z.boolean().optional(),instruction:z.string().max(500).optional(),group:name.optional(),allowLoad:z.boolean().optional(),order:number.optional()}).refine(e=>e.kind!=='strength'||e.strengthSets>0);
+const plannedSet=z.object({kg:number.nullish(),reps:z.string().trim().max(32).optional()});
+const exercise=z.object({name,kind:z.enum(['strength','run','warmup','cardio','functional','rest']),strengthSets:z.number().int().min(0).max(50).optional(),plannedSets:z.array(plannedSet).max(50).optional(),target:z.string().max(120).optional(),distanceMeters:number.nullish(),durationSeconds:number.nullish(),repetitions:number.nullish(),restSeconds:number.nullish(),perSide:z.boolean().optional(),optional:z.boolean().optional(),instruction:z.string().max(500).optional(),group:name.optional(),allowLoad:z.boolean().optional(),order:number.optional()}).refine(e=>e.kind!=='strength'||(e.strengthSets>0&&(!e.plannedSets||e.plannedSets.length===e.strengthSets)));
 const templates=z.array(z.object({name,weekdays:z.array(z.number().int().min(1).max(7)).max(7),timeOfDay:name.optional(),scheduleMinutes:number.optional(),exercises:z.array(exercise).max(100)})).max(50);
 const val=z.union([number,z.string().regex(/^\d{0,7}(\.\d{0,3})?$/)]);
 const index=z.string().regex(/^\d{1,3}$/);
-const logs=z.record(index,z.object({kg:val.optional(),reps:val.optional(),meters:val.optional(),seconds:val.optional(),sets:z.record(index,z.object({kg:val.optional(),reps:val.optional()})).optional(),done:z.boolean().optional(),skipped:z.boolean().optional(),restUntil:z.number().finite().optional()}));
+const logs=z.record(index,z.object({kg:val.optional(),reps:val.optional(),meters:val.optional(),seconds:val.optional(),sets:z.record(index,z.object({kg:val.optional(),reps:val.optional(),done:z.boolean().optional()})).optional(),done:z.boolean().optional(),skipped:z.boolean().optional(),restUntil:z.number().finite().optional()}));
 async function handle(req,write) {
   try {
     const {data}=await auth.getSession();

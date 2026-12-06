@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {complete,metrics,clock,exerciseKey,originalSession} from '../lib/execucao.mjs';
+import {complete,metrics,clock,exerciseKey,originalSession,lastStrengthValues,strengthHistoryKey} from '../lib/execucao.mjs';
 
 const [strength,hyrox]=JSON.parse(await readFile(new URL('../data/workout-plans.json',import.meta.url),'utf8'));
 test('prescrição da planilha mantém seis dias e 94 séries',()=>{
@@ -26,4 +26,28 @@ test('sessão anterior preserva as séries concluídas e compartilha identidade 
   assert.equal(metrics(session).volume,50);
   assert.equal(exerciseKey(session.snapshot.exercises[0]),exerciseKey({name:' abdominal remador ',kind:'strength'}));
   assert.notEqual(exerciseKey(session.snapshot.exercises[0]),exerciseKey({name:'Abdominal remador',kind:'functional'}));
+});
+
+test('conclusão individual respeita registros novos e antigos',()=>{
+  const exercise={name:'Agachamento',kind:'strength',strengthSets:2};
+  const first={reps:10,kg:30};
+  assert(complete(exercise,{done:true,sets:{0:first,1:first}}));
+  assert(!complete(exercise,{done:true,sets:{0:{...first,done:true},1:{...first,done:false}}}));
+  assert(complete(exercise,{done:true,sets:{0:{...first,done:true},1:{...first,done:true}}}));
+  assert(!complete(exercise,{done:true,sets:{0:first,1:{reps:2.5,done:true}}}));
+});
+
+test('a coluna Anterior procura a sessão compatível mais recente entre fichas',()=>{
+  const exercise={name:'Agachamento',kind:'strength',strengthSets:1};
+  const session=(timestamp,reps,variant=exercise)=>({
+    finished_at:timestamp,snapshot:{exercises:[variant]},results:{0:{done:true,sets:{0:{kg:30,reps,done:true}}}}
+  });
+  const previous=lastStrengthValues([
+    session('2026-11-01T12:00:00Z',8),
+    session('2026-11-02T12:00:00Z',10),
+    session('2026-11-03T12:00:00Z',5,{...exercise,perSide:true}),
+    session('2026-11-04T12:00:00Z',20,{...exercise,kind:'functional'})
+  ]);
+  assert.equal(previous.get(strengthHistoryKey(exercise))[0].reps,10);
+  assert.equal(previous.get(strengthHistoryKey({...exercise,perSide:true}))[0].reps,5);
 });
