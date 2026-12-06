@@ -12,3 +12,20 @@
 .ft label{display:block;margin:8px 0}.ft input:not([type=checkbox]),.ft select{display:block;width:100%;box-sizing:border-box;background:#151619;border:1px solid #4f545f;border-radius:8px;color:inherit;padding:8px;min-height:44px;font:inherit}
 .ft fieldset{min-width:0;padding:10px;border:1px solid #41454e;border-radius:12px;margin:12px 0}.ft .ft-list{padding-left:24px}.ft .ft-list li{padding:10px 0;border-bottom:1px solid #30333b}
 .ft .ft-error{background:#58282f;padding:12px;border-radius:8px}.ft .ft-clock{font-variant-numeric:tabular-nums;font-size:1.5rem;font-weight:700}
+.ft{box-sizing:border-box;padding-top:calc(18px + env(safe-area-inset-top))}
+.ft .ft-header{display:flex;align-items:center;min-height:44px;margin-bottom:16px}
+.ft .ft-back,.ft .ft-new,.ft-legacy-header a{display:inline-flex;align-items:center;gap:8px}
+.ft .ft-back{border:0;background:transparent;color:#a6cbff;padding:6px 8px 6px 0}
+.ft .ft-new{justify-content:center}
+.ft .ft-card-heading{display:grid;grid-template-columns:44px minmax(0,1fr) 20px;gap:12px;align-items:center}
+.ft .ft-card-heading>svg{width:20px;color:#afb5bf}
+.ft .ft-icon{height:44px;border-radius:11px;background:#243147;color:#a6cbff;display:grid;place-items:center}
+.ft .ft-icon-timer{background:#35271b;color:#ffb77c}
+.ft .ft-card-heading+small,.ft .ft-open+small{border-top:1px solid #373a41;margin-top:12px;padding-top:10px}
+.ft .ft-manage summary{display:flex;align-items:center;gap:7px;min-height:44px;padding:0;color:#c8cdd6;list-style:none}
+.ft .ft-manage summary::-webkit-details-marker{display:none}
+.ft .ft-manage summary svg{width:20px}
+.ft nav button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:52px;font-size:.75rem}
+.ft nav button svg{width:22px;height:22px}
+.ft-legacy-header{position:relative;z-index:11;max-width:640px;margin:auto;padding:env(safe-area-inset-top) 16px 0;background:#111214}
+.ft-legacy-header a{min-height:44px;color:#a6cbff;font:600 15px system-ui,sans-serif;text-decoration:none}

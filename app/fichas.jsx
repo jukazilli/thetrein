@@ -2,11 +2,26 @@
 import {useEffect,useState,useRef} from 'react';
 import {clock,complete,fieldsFor,metrics,exerciseKey} from '../lib/execucao.mjs';
 import './fichas.css';
+import Icon from './fichas-icons';
 
 const days=['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'];
 const kinds={strength:'Musculação',functional:'Funcional',run:'Corrida',cardio:'Cardio',warmup:'Aquecimento',rest:'Descanso'};
 const labels={reps:'Repetições',kg:'Carga (kg)',meters:'Distância (m)',seconds:'Tempo (s)'};
 const api='/api/fichas';
+const tabs={'Início':'home','Histórico':'history','Evolução':'trend','Perfil':'user'};
+const initialRoute={screen:'Início',selected:null,index:null,sessionId:null};
+const routes={'Início':'','Ficha':'ficha','Execução':'execucao','Resumo':'resumo','Histórico':'historico','Evolução':'evolucao','Perfil':'perfil'};
+function routeHash(route) {
+  return [routes[route.screen],route.selected,route.index,route.sessionId].filter(value=>value!==null&&value!==undefined&&value!=='').join('/');
+}
+function readRoute() {
+  const [page,id,workout]=window.location.hash.slice(1).split('/');
+  const screen=Object.keys(routes).find(key=>routes[key]===page)||'Início';
+  return {...initialRoute,screen,selected:screen==='Ficha'?id:null,index:/^\d+$/.test(workout)?Number(workout):null,sessionId:screen==='Resumo'?id:null};
+}
+function CardTitle({icon,name,description}) {
+  return <div className="ft-card-heading"><div className={'ft-icon ft-icon-'+icon}><Icon name={icon}/></div><div><strong>{name}</strong>{description&&<small>{description}</small>}</div><Icon name="next"/></div>;
+}
 const localDate=value=>new Date(value).toLocaleDateString('sv-SE');
 const title=e=>[e.strengthSets?e.strengthSets+' séries':null,e.target,e.repetitions?e.repetitions+' reps':null,e.distanceMeters?e.distanceMeters.toLocaleString('pt-BR')+' m':null,e.durationSeconds?clock(e.durationSeconds):null,e.perSide&&!e.target?.includes('/lado')?'por lado':null,e.optional?'opcional':null].filter(Boolean).join(' · ');
 
@@ -18,10 +33,12 @@ async function request(body) {
 }
 
 export default function Fichas({userId}) {
-  const [data,setData]=useState(null),[screen,go]=useState('Início'),[selected,select]=useState(null),[index,pick]=useState(null);
+  const [data,setData]=useState(null),[route,setRoute]=useState(initialRoute);
   const [editor,edit]=useState(null),[error,fail]=useState(''),[busy,working]=useState(false),[summary,summarize]=useState(null);
   const [draft,setDraft]=useState(null);
   const pending=useRef(null), saving=useRef(null);
+  const {screen,selected,index,sessionId}=route;
+  const executionReturn=useRef(initialRoute);
   const plan=data?.plans.find(p=>p.id===selected), template=plan?.templates[index];
   const active=data?.sessions.find(s=>!s.finished_at);
   const storage='nosso-treino:fichas:'+userId;
@@ -37,6 +54,14 @@ export default function Fichas({userId}) {
     setData(state);
   }
   useEffect(()=>{load().catch(e=>fail(e.message));},[userId]);
+  useEffect(()=>{
+    const sync=()=>{setRoute(readRoute());edit(null);};
+    sync();
+    window.addEventListener('popstate',sync);
+    window.addEventListener('hashchange',sync);
+    return ()=>{window.removeEventListener('popstate',sync);window.removeEventListener('hashchange',sync);};
+  },[]);
+  useEffect(()=>{window.scrollTo(0,0);},[screen,selected,index,!!editor]);
 
   async function action(fn) {
     working(true);fail('');
@@ -66,8 +91,29 @@ export default function Fichas({userId}) {
     return ()=>clearTimeout(timer);
   },[active?.revision,draft,busy]);
 
-  function home() {select(null);pick(null);edit(null);summarize(null);go('Início');}
-  function open(p) {select(p.id);pick(p.templates.length===1?0:null);go('Ficha');}
+  function navigate(next,{replace=false}={}) {
+    const hash=routeHash(next);
+    const href=hash?'#'+hash:window.location.pathname+window.location.search;
+    if(window.location.hash!==(hash?'#'+hash:'')) window.history[replace?'replaceState':'pushState']({fichasParent:replace?window.history.state?.fichasParent:routeHash(route)},'',href);
+    setRoute({...initialRoute,...next});
+    edit(null);
+  }
+  function go(screen) {
+    if(screen==='Execução') executionReturn.current=route;
+    navigate({screen});
+  }
+  function home() {go('Início');}
+  function open(p) {navigate({screen:'Ficha',selected:p.id,index:p.templates.length===1?0:null});}
+  function pick(index) {navigate({screen:'Ficha',selected,index});}
+  function back() {
+    if(editor) return edit(null);
+    let target=initialRoute;
+    if(screen==='Ficha'&&index!==null&&plan?.templates.length>1) target={screen:'Ficha',selected};
+    if(screen==='Execução') target=executionReturn.current;
+    if(screen==='Resumo') target={screen:'Histórico'};
+    if(window.history.state?.fichasParent===routeHash(target)) window.history.back();
+    else navigate(target,{replace:true});
+  }
   function finish() {
     action(async()=>{
       const result=draft;
@@ -75,7 +121,7 @@ export default function Fichas({userId}) {
       await request({action:'finish',id:active.id,revision:saved?.revision??pending.current?.revision??active.revision,results:result});
       localStorage.removeItem(storage);pending.current=null;
       summarize({...active,results:result,finished_at:new Date().toISOString()});
-      go('Resumo');await load();
+      navigate({screen:'Resumo',sessionId:active.id},{replace:true});await load();
     });
   }
   function savePlan(e) {
@@ -85,30 +131,35 @@ export default function Fichas({userId}) {
       await load();edit(null);home();
     });
   }
+  const completed=summary?.id===sessionId?summary:data?.sessions.find(s=>s.id===sessionId&&s.finished_at);
+  const internal=screen!=='Início'||!!editor;
   let content;
   if(editor) content=<Editor value={editor} change={edit} save={savePlan} cancel={()=>edit(null)} busy={busy}/>;
   else if(screen==='Execução'&&active&&draft) content=<Execution key={active.id} session={active} results={draft} update={record} finish={finish} busy={busy}/>;
-  else if(screen==='Resumo'&&summary) content=<><h1>Treino concluído</h1><Result session={summary}/><button onClick={()=>go('Histórico')}>Ver histórico</button></>;
-  else if(screen==='Ficha'&&plan) content=<><button onClick={()=>index!==null&&plan.templates.length>1?pick(null):home()}>← Voltar</button><h1>{template?.name||plan.name}</h1>
-    {template?<><p>{template.weekdays.map(d=>days[d-1]).join(' · ')} {template.timeOfDay==='morning'?'· Manhã':''}</p><ol className="ft-list">{template.exercises.map((e,i)=><li key={i}><strong>{e.name}</strong><small>{title(e)}</small>{e.instruction&&<small>{e.instruction}</small>}</li>)}</ol><button className="ft-primary" disabled={busy||!template.exercises.length||!!active} onClick={()=>action(async()=>{await request({action:'start',id:plan.id,index,sessionId:crypto.randomUUID()});await load();go('Execução');})}>Iniciar treino</button>{active&&<button onClick={()=>go('Execução')}>Continuar sessão em andamento</button>}</>:plan.templates.map((t,i)=><button className="ft-card" key={i} onClick={()=>pick(i)}><strong>{t.name}</strong><small>{t.weekdays.includes(today)?'Hoje · ':''}{t.exercises.length} exercícios</small></button>)}
+  else if(screen==='Resumo'&&completed) content=<><h1>Treino concluído</h1><Result session={completed}/><button onClick={()=>go('Histórico')}>Ver histórico</button></>;
+  else if(screen==='Ficha'&&plan) content=<><h1>{template?.name||plan.name}</h1>
+    {template?<><p>{template.weekdays.map(d=>days[d-1]).join(' · ')} {template.timeOfDay==='morning'?'· Manhã':''}</p><ol className="ft-list">{template.exercises.map((e,i)=><li key={i}><strong>{e.name}</strong><small>{title(e)}</small>{e.instruction&&<small>{e.instruction}</small>}</li>)}</ol><button className="ft-primary" disabled={busy||!template.exercises.length||!!active} onClick={()=>action(async()=>{await request({action:'start',id:plan.id,index,sessionId:crypto.randomUUID()});await load();go('Execução');})}>Iniciar treino</button>{active&&<button onClick={()=>go('Execução')}>Continuar sessão em andamento</button>}</>:plan.templates.map((t,i)=><button className="ft-card" key={i} onClick={()=>pick(i)}><CardTitle icon="weights" name={t.name} description={(t.weekdays.includes(today)?'Hoje · ':'')+t.exercises.length+' exercícios'}/></button>)}
     {!plan.templates.length&&<button onClick={()=>edit(plan)}>Adicionar treino</button>}</>;
   else if(['Histórico','Evolução'].includes(screen)&&data) content=<History data={data} evolution={screen==='Evolução'}/>;
   else if(screen==='Perfil') content=<><h1>Perfil</h1><a href="/original">Abrir perfil e preferências do treino original</a></>;
-  else content=<><h1>Minhas fichas</h1>{data?.legacy.some(s=>!s.finished_at)&&<a className="ft-card" href="/original">Continuar treino original</a>}{active&&<button className="ft-primary" onClick={()=>go('Execução')}>Continuar {active.snapshot.name}</button>}
-    <a className="ft-card" href="/original"><strong>▣ Treino atual <span>›</span></strong><small>Musculação · Ficha original</small></a>
+  else if(internal) content=<><h1>{screen==='Execução'?'Sessão em andamento':screen}</h1>
+    {data?<p>{screen==='Execução'?'Nenhuma sessão em andamento.':'Conteúdo indisponível.'}</p>:<p role="status">{error?'Falha ao carregar.':'Carregando…'}</p>}
+    {error&&<button onClick={()=>action(load)}>Tentar novamente</button>}</>;
+  else content=<><h1>Minhas fichas</h1>{data?.legacy.some(s=>!s.finished_at)&&<a className="ft-card" href="/original"><CardTitle icon="play" name="Continuar treino original"/></a>}{active&&<button className="ft-primary" onClick={()=>go('Execução')}>Continuar {active.snapshot.name}</button>}
+    <a className="ft-card" href="/original"><CardTitle icon="weights" name="Treino atual" description="Musculação · Ficha original"/></a>
     {data?.plans.filter(p=>!p.archived).map(p=>{
       const w=[...new Set(p.templates.flatMap(t=>t.weekdays))].sort();
       const es=p.templates.flatMap(t=>t.exercises), strength=es.reduce((n,e)=>n+(e.strengthSets||0),0);
-      return <article className="ft-card" key={p.id}><button className="ft-open" onClick={()=>open(p)}><strong>{p.seed_key==='hyrox'?'◷':'▣'} {p.name} <span>›</span></strong><small>{p.seed_key==='hyrox'?'Híbrido':'Ficha de treino'} · {p.templates.length} treino(s){w.includes(today)?' · Hoje':''}</small></button>
+      return <article className="ft-card" key={p.id}><button className="ft-open" onClick={()=>open(p)}><CardTitle icon={p.seed_key==='hyrox'?'timer':'weights'} name={p.name} description={`${p.seed_key==='hyrox'?'Híbrido':strength?'Musculação':'Ficha de treino'} · ${p.templates.length} ${p.templates.length===1?'treino':'treinos'}${w.includes(today)?' · Hoje':''}`}/></button>
         <small>{w.map(n=>days[n-1]).join(' · ')} {strength?' · '+strength+' séries de força':p.seed_key==='hyrox'?' · '+es.length+' etapas':''}</small>
-        <details><summary>Gerenciar</summary><div className="ft-actions"><button onClick={()=>edit(p)}>Editar</button><button disabled={busy} onClick={()=>action(async()=>{await request({action:'create',name:p.name+' (cópia)',templates:p.templates});await load();})}>Duplicar</button><button disabled={busy} onClick={()=>action(async()=>{await request({...p,action:'edit',archived:true});await load();})}>Arquivar</button></div></details></article>;
+        <details className="ft-manage"><summary><Icon name="more"/> Gerenciar</summary><div className="ft-actions"><button onClick={()=>edit(p)}>Editar</button><button disabled={busy} onClick={()=>action(async()=>{await request({action:'create',name:p.name+' (cópia)',templates:p.templates});await load();})}>Duplicar</button><button disabled={busy} onClick={()=>action(async()=>{await request({...p,action:'edit',archived:true});await load();})}>Arquivar</button></div></details></article>;
     })}
     {!data&&!error&&<p role="status">Carregando fichas…</p>}
     {!data&&error&&<button onClick={()=>action(load)}>Tentar novamente</button>}
-    <button className="ft-new" onClick={()=>edit({name:'',templates:[],archived:false})} disabled={!data}>＋ Nova ficha de treino</button>
+    <button className="ft-new" onClick={()=>edit({name:'',templates:[],archived:false})} disabled={!data}><Icon name="plus"/> Nova ficha de treino</button>
     {data?.plans.some(p=>p.archived)&&<details><summary>Fichas arquivadas</summary>{data.plans.filter(p=>p.archived).map(p=><div className="ft-actions" key={p.id}><span>{p.name}</span><button disabled={busy} onClick={()=>action(async()=>{await request({...p,action:'edit',archived:false});await load();})}>Restaurar</button></div>)}</details>}</>;
-  return <main className="ft"><header>Nosso Treino</header>{error&&<p role="alert" className="ft-error">{error}</p>}{content}
-    <nav aria-label="Navegação">{['Início','Histórico','Evolução','Perfil'].map(s=><button key={s} aria-current={screen===s?'page':undefined} onClick={()=>{home();go(s);}}>{s}</button>)}</nav>
+  return <main className="ft"><header className="ft-header">{internal?<button className="ft-back" type="button" onClick={back}><Icon name="back"/> Voltar</button>:<strong>Nosso Treino</strong>}</header>{error&&<p role="alert" className="ft-error">{error}</p>}{content}
+    <nav aria-label="Navegação">{Object.entries(tabs).map(([s,icon])=><button key={s} aria-current={(screen===s||s==='Início'&&!tabs[screen])?'page':undefined} onClick={()=>go(s)}><Icon name={icon}/>{s}</button>)}</nav>
   </main>;
 }
 
