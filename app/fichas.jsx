@@ -25,12 +25,13 @@ function CardTitle({icon,name,description}) {
 }
 const localDate=value=>new Date(value).toLocaleDateString('sv-SE');
 const plannedSummary=e=>e.plannedSets?.map(set=>[set.kg!=null?set.kg+' kg':null,set.reps?set.reps+' reps':null].filter(Boolean).join(' × ')).filter(Boolean).join(' / ');
-const title=e=>[e.strengthSets?e.strengthSets+' séries':null,e.target||plannedSummary(e),e.repetitions?e.repetitions+' reps':null,e.distanceMeters?e.distanceMeters.toLocaleString('pt-BR')+' m':null,e.durationSeconds?clock(e.durationSeconds):null,e.perSide&&!e.target?.includes('/lado')?'por lado':null,e.optional?'opcional':null].filter(Boolean).join(' · ');
+const title=e=>[e.strengthSets?e.strengthSets+' séries':null,e.target||plannedSummary(e),e.repetitions?e.repetitions+' reps':null,e.distanceMeters?e.distanceMeters.toLocaleString('pt-BR')+' m':null,e.durationSeconds?clock(e.durationSeconds):null,e.perSide&&!(typeof e.target==='string'&&e.target.includes('/lado'))?'por lado':null,e.optional?'opcional':null].filter(Boolean).join(' · ');
 
 async function request(body) {
   const response=await fetch(api,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'});
-  const result=await response.json();
-  if(!response.ok) throw Error(result.error||'Tente novamente.');
+  const result=await response.json().catch(()=>null);
+  if(!response.ok) throw Error(result?.error||'Não foi possível carregar. Tente novamente.');
+  if(!result || typeof result!=='object') throw Error('Resposta inválida. Tente novamente.');
   return result;
 }
 
@@ -48,6 +49,10 @@ export default function Fichas({userId}) {
 
   async function load() {
     const state=await request();
+    if(!Array.isArray(state.plans)||!Array.isArray(state.sessions)||!Array.isArray(state.legacy)) throw Error('Não foi possível carregar as fichas e o histórico. Tente novamente.');
+    const validExercise=e=>e && typeof e.name==='string' && typeof e.kind==='string' && (!e.plannedSets || Array.isArray(e.plannedSets));
+    const validTemplate=t=>t && typeof t.name==='string' && Array.isArray(t.weekdays) && Array.isArray(t.exercises) && t.exercises.every(validExercise);
+    if(!state.plans.every(p=>p && Array.isArray(p.templates) && p.templates.every(validTemplate)) || ![...state.sessions,...state.legacy].every(s=>s && s.snapshot && typeof s.snapshot.name==='string' && Array.isArray(s.snapshot.exercises) && s.snapshot.exercises.every(validExercise) && s.results && typeof s.results==='object')) throw Error('Há registros que precisam ser revisados. Seus dados não foram alterados.');
     const session=state.sessions.find(s=>!s.finished_at);
     let cached=null;
     try {cached=JSON.parse(localStorage.getItem(storage));} catch {}
@@ -72,7 +77,7 @@ export default function Fichas({userId}) {
   function record(results) {
     setDraft(results);
     pending.current={id:active.id,revision:active.revision,results};
-    localStorage.setItem(storage,JSON.stringify(pending.current));
+    try {localStorage.setItem(storage,JSON.stringify(pending.current));} catch {}
   }
   useEffect(()=>{
     if(!active || !draft || !pending.current || busy) return;
@@ -81,10 +86,10 @@ export default function Fichas({userId}) {
       if(saving.current) return;
       saving.current=request({action:'save',...entry}).then(saved=>{
         const current=pending.current;
-        if(current===entry) {pending.current=null;localStorage.removeItem(storage);}
+        if(current===entry) {pending.current=null;try {localStorage.removeItem(storage);} catch {}}
         else if(current?.id===entry.id) {
           pending.current={...current,revision:saved.revision};
-          localStorage.setItem(storage,JSON.stringify(pending.current));
+          try {localStorage.setItem(storage,JSON.stringify(pending.current));} catch {}
         }
         setData(d=>({...d,sessions:d.sessions.map(s=>s.id===entry.id?{...s,revision:saved.revision,results:entry.results}:s)}));
         return saved;
@@ -121,7 +126,7 @@ export default function Fichas({userId}) {
       const result=draft;
       const saved=await saving.current;
       await request({action:'finish',id:active.id,revision:saved?.revision??pending.current?.revision??active.revision,results:result});
-      localStorage.removeItem(storage);pending.current=null;
+      try {localStorage.removeItem(storage);} catch {} pending.current=null;
       summarize({...active,results:result,finished_at:new Date().toISOString()});
       navigate({screen:'Resumo',sessionId:active.id},{replace:true});await load();
     });
@@ -203,7 +208,7 @@ function Editor({value,change,save,cancel,busy,plans}) {
           const key=event.target.value;
           if(!key) return;
           const exercise=key==='custom'?{name:'',kind:'strength',strengthSets:1}:catalog.find(e=>exerciseKey(e)===key);
-          exercises([...t.exercises,exercise]);
+          if(exercise) exercises([...t.exercises,exercise]);
         }}><option value="">Selecionar exercício</option><option value="custom">Criar exercício</option>{catalog.map(e=><option key={exerciseKey(e)} value={exerciseKey(e)}>{e.name} · {kinds[e.kind]}</option>)}</select></label>
         <button type="button" onClick={()=>setTemplates(value.templates.filter((_,j)=>j!==i))}>Remover treino</button>
       </section>;
