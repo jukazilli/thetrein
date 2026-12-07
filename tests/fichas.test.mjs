@@ -51,3 +51,12 @@ test('a coluna Anterior procura a sessão compatível mais recente entre fichas'
   assert.equal(previous.get(strengthHistoryKey(exercise))[0].reps,10);
   assert.equal(previous.get(strengthHistoryKey({...exercise,perSide:true}))[0].reps,5);
 });
+
+test('histórico real do treinador usa tupla com exercícios no quinto campo',()=>{
+  const session=originalSession({day:1,workout_date:'2026-12-06',payload:{start:1796584388437,end:1796584988437,plan:['Seg','Costas',45,'Força',[['Remada',3,'10–12',90],['Rosca',2,'12 por lado',60]]],sets:[[{done:false,kg:'10',rep:'8'},{done:true,kg:'20',rep:'10'}],[{done:true,kg:'5',rep:'12'}]]}});
+  assert.equal(session.snapshot.name,'Costas');
+  assert.deepEqual(session.snapshot.exercises.map(e=>e.name),['Remada','Rosca']);
+  assert.equal(session.results[0].sets[1].reps,'10');
+  assert.equal(session.snapshot.exercises[1].perSide,true);
+  assert.equal(metrics(session).volume,320);
+});
